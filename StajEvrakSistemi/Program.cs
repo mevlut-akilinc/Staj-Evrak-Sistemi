@@ -64,17 +64,16 @@ builder.Services.AddHttpClient<GoogleFormIntegrationService>(c =>
 var app = builder.Build();
 
 // --- Veritabanını güncelle ve varsayılan admin'i oluştur ---
+// --- Veritabanını güncelle; varsayılan admin sadece Development'ta (şifre user-secrets'tan) ---
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    db.Database.Migrate();
-    scope.ServiceProvider.GetRequiredService<DbSeeder>().AdminOlustur();
-}
+    await db.Database.MigrateAsync();
 
-if (!app.Environment.IsDevelopment())
-{
-    app.UseExceptionHandler("/Home/Error");
-    app.UseHsts();
+    if (app.Environment.IsDevelopment())
+    {
+        await scope.ServiceProvider.GetRequiredService<DbSeeder>().AdminOlusturAsync();
+    }
 }
 
 app.UseHttpsRedirection();
