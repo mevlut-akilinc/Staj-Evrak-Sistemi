@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.EntityFrameworkCore;
 using StajEvrakSistemi.Data;
 using StajEvrakSistemi.Dtos;
 using StajEvrakSistemi.Models;
@@ -31,7 +32,7 @@ public class AuthService
         }
 
         // 2) Kullanıcı adı veya e-posta daha önce alınmış mı?
-        if (KullaniciVarMi(kullaniciAdi, email))
+        if (await KullaniciVarMiAsync(kullaniciAdi, email))
         {
             return IslemSonucu.Hata("Bu kullanıcı adı veya e-posta kullanılıyor");
         }
@@ -66,7 +67,7 @@ public class AuthService
         }
 
         // 3) Kullanıcı adı veya e-posta daha önce alınmış mı? (öğrenci hesapları dahil)
-        if (KullaniciVarMi(form.KullaniciAdi, form.Email))
+        if (await KullaniciVarMiAsync(form.KullaniciAdi, form.Email))
         {
             return IslemSonucu.Hata("Bu kullanıcı adı veya e-posta kullanılıyor");
         }
@@ -77,9 +78,9 @@ public class AuthService
     }
 
     /// <summary>Admin listesi (Yöneticiler sayfası).</summary>
-    public List<Admin> Adminler()
+    public async Task<List<Admin>> AdminlerAsync()
     {
-        return _db.Admins.OrderBy(a => a.KullaniciAdi).ToList();
+        return await _db.Admins.AsNoTracking().OrderBy(a => a.KullaniciAdi).ToListAsync();
     }
 
     /// <summary>
@@ -98,7 +99,7 @@ public class AuthService
     public async Task<GirisSonucu> GirisYap(string kullaniciAdiVeyaEmail, string sifre)
     {
         // 1) Kullanıcı var mı?
-        var user = KullaniciBul(kullaniciAdiVeyaEmail);
+        var user = await KullaniciBulAsync(kullaniciAdiVeyaEmail);
         if (user == null)
         {
             LogKaydet(kullaniciAdiVeyaEmail, false);
@@ -175,22 +176,17 @@ public class AuthService
     }
 
     /// <summary>Kullanıcı adı veya e-posta daha önce kullanılmış mı?</summary>
-    private bool KullaniciVarMi(string kullaniciAdi, string email)
+    private Task<bool> KullaniciVarMiAsync(string kullaniciAdi, string email)
     {
-        return _db.Users.Any(u => u.KullaniciAdi == kullaniciAdi || u.Email == email);
+        return _db.Users.AnyAsync(u => u.KullaniciAdi == kullaniciAdi || u.Email == email);
     }
 
     /// <summary>Girdide '@' varsa e-postaya, yoksa kullanıcı adına göre arar.</summary>
-    private User? KullaniciBul(string girdi)
+    private Task<User?> KullaniciBulAsync(string girdi)
     {
-        if (girdi.Contains('@'))
-        {
-            return _db.Users.FirstOrDefault(u => u.Email == girdi);
-        }
-        else
-        {
-            return _db.Users.FirstOrDefault(u => u.KullaniciAdi == girdi);
-        }
+        return girdi.Contains('@')
+            ? _db.Users.FirstOrDefaultAsync(u => u.Email == girdi)
+            : _db.Users.FirstOrDefaultAsync(u => u.KullaniciAdi == girdi);
     }
 
     /// <summary>

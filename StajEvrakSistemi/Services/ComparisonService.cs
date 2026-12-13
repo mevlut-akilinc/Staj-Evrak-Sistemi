@@ -10,7 +10,7 @@ namespace StajEvrakSistemi.Services;
 /// <summary>
 /// İki karşılaştırma:
 ///  - FormIleKarsilastir   : belgeden okunan  &lt;-&gt; öğrencinin girdiği (öğrenci tarafı, "teslime hazır mı?")
-///  - VeriSetiIleKarsilastir: belgeden okunan &lt;-&gt; Excel veri seti (admin tarafı)
+///  - VeriSetiIleKarsilastirAsync: belgeden okunan &lt;-&gt; Excel veri seti (admin tarafı)
 /// Alan adları Readers/Ek16Alanlari sınıfındaki sabitlerdir.
 /// Sadece iki tarafta da karşılığı olan alanlar karşılaştırılır (örn. işyeri faksı, işveren bilgileri
 /// ve onay alanları okunur ama karşılaştırılmaz; onlar Bölüm 6 kurallarıyla kontrol edilir).
@@ -55,7 +55,7 @@ public class ComparisonService
         return sonuc;
     }
 
-    public List<ValidationIssue> VeriSetiIleKarsilastir(List<OkunanAlan> okunanAlanlar)
+    public async Task<List<ValidationIssue>> VeriSetiIleKarsilastirAsync(List<OkunanAlan> okunanAlanlar)
     {
         // 1) Belgeden okunan öğrenci numarası
         var okunanNo = okunanAlanlar.FirstOrDefault(a => a.AlanAdi == Ek16Alanlari.OgrenciNo)?.Deger;
@@ -75,7 +75,7 @@ public class ComparisonService
         }
 
         // 2) Veri setinde ara
-        var kayit = _db.VeriSetiKayitlari.AsNoTracking().FirstOrDefault(k => k.OgrenciNo == no);
+        var kayit = await _db.VeriSetiKayitlari.AsNoTracking().FirstOrDefaultAsync(k => k.OgrenciNo == no);
         if (kayit == null)
         {
             return new List<ValidationIssue>

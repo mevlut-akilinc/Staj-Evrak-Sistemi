@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using ClosedXML.Excel;
+using DocumentFormat.OpenXml.Packaging;
+using Microsoft.EntityFrameworkCore;
 using StajEvrakSistemi.Data;
 using StajEvrakSistemi.Dtos;
 using StajEvrakSistemi.Models;
@@ -35,20 +37,33 @@ public class DatasetImportService
         _db = db;
     }
 
-    public async Task<ImportSonucu> ExceldenAktar(IFormFile dosya)
+    public async Task<ImportSonucu> ExceldenAktar(IFormFile? dosya)
     {
         var sonuc = new ImportSonucu();
+
+        if (dosya is null || dosya.Length == 0)
+        {
+            sonuc.Hatalar.Add("Dosya seçilmedi ya da boş.");
+            return sonuc;
+        }
 
         XLWorkbook workbook;
         try
         {
             workbook = new XLWorkbook(dosya.OpenReadStream());
         }
-        catch (Exception)
+        catch (Exception ex) when (ex is InvalidDataException or OpenXmlPackageException or FileFormatException or NotSupportedException)
         {
+            // Zip/Excel olmayan ya da bozuk dosya. Diğer hatalar (disk, bellek, programlama hatası) yutulmaz, yukarı çıkar.
             sonuc.Hatalar.Add("Dosya okunamadı. Geçerli bir .xlsx dosyası yükleyin.");
             return sonuc;
         }
+
+        // Var olan öğrenci numaralarını TEK sorguda al (her satır için ayrı sorgu atmamak için)
+        var mevcutNumaralar = (await _db.VeriSetiKayitlari.AsNoTracking()
+                .Select(k => k.OgrenciNo)
+                .ToListAsync())
+            .ToHashSet();
 
         using (workbook)
         {
@@ -83,7 +98,7 @@ public class DatasetImportService
                     continue;
                 }
 
-                if (KayitVarMi(kayit.OgrenciNo) || !buDosyadakiler.Add(kayit.OgrenciNo))
+                if (mevcutNumaralar.Contains(kayit.OgrenciNo) || !buDosyadakiler.Add(kayit.OgrenciNo))
                 {
                     sonuc.AtlananSayisi++;
                     continue;
@@ -96,11 +111,6 @@ public class DatasetImportService
 
         await _db.SaveChangesAsync();
         return sonuc;
-    }
-
-    private bool KayitVarMi(string ogrenciNo)
-    {
-        return _db.VeriSetiKayitlari.Any(k => k.OgrenciNo == ogrenciNo);
     }
 
     /// <summary>Başlık adı -> sütun numarası. Fazladan sütunlar (örn. TestNotu) haritada olur ama kullanılmaz.</summary>

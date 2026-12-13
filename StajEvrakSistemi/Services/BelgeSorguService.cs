@@ -163,7 +163,7 @@ public class BelgeSorguService
             Hatalar = belge.Hatalar,
             // Admin sayfası için; kaydedilmez, her açılışta hesaplanır
             VeriSetiFarklari = belge.OkunanAlanlar.Count > 0
-                ? _karsilastirma.VeriSetiIleKarsilastir(belge.OkunanAlanlar)
+                ?  await _karsilastirma.VeriSetiIleKarsilastirAsync(belge.OkunanAlanlar)
                 : new List<ValidationIssue>()
         };
     }

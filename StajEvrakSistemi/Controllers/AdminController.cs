@@ -140,9 +140,9 @@ public class AdminController : Controller
     // ---------------- Yöneticiler (admin hesabı oluşturma) ----------------
 
     [HttpGet]
-    public IActionResult Yoneticiler()
+    public async  Task<IActionResult> Yoneticiler()
     {
-        ViewBag.Adminler = _auth.Adminler();
+        ViewBag.Adminler = await _auth.AdminlerAsync();
         return View(new AdminFormu());
     }
 
@@ -163,7 +163,7 @@ public class AdminController : Controller
 
         // Hatalıysa şifre alanlarını boşalt (sayfada şifre geri yazılmasın)
         form.Sifre = form.SifreTekrar = form.MevcutSifre = string.Empty;
-        ViewBag.Adminler = _auth.Adminler();
+        ViewBag.Adminler = await _auth.AdminlerAsync();
         return View(form);
     }
 
